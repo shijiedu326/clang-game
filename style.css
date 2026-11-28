@@ -347,3 +347,48 @@ button:hover{background:var(--y);transform:translate(-2px,-2px);box-shadow:7px 7
 .st4-bar{display:grid;grid-template-columns:150px 1fr 26px;gap:6px;align-items:center;font-size:12px;margin:3px 0}
 .st4-bar span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.st4-bar i{display:block;height:10px;background:var(--red);border:1px solid #000}.st4-bar b{font:15px Impact,sans-serif;text-align:right}
 .st4-r .st4-tb td{color:#222}
+
+/* ---------- 第五批：难度 df5- ---------- */
+.df5{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px}
+.df5-l{font-size:13px;color:#999}
+.df5-seg{display:inline-flex;border:3px solid #000;box-shadow:3px 3px 0 #000}
+.df5-seg button{margin:0;border:0;border-right:2px solid #000;box-shadow:none;padding:3px 14px;font-size:15px;background:#3a3530;color:#bbb}
+.df5-seg button:last-child{border-right:0}
+.df5-seg button.on.df5-easy{background:#5aa55a;color:#fff}.df5-seg button.on.df5-normal{background:var(--y);color:#111}.df5-seg button.on.df5-hard{background:var(--red);color:#fff}
+.df5 small{flex-basis:100%;font-size:12px;color:#999}
+.st4-rh em.easy{background:#5aa55a;color:#fff}.st4-rh em.hard{background:var(--red);color:#fff}
+
+/* ---------- 第五批：悬赏 / 成就 bt5- ---------- */
+.bt5-mi b{color:var(--y)}
+.bt5-list{display:flex;flex-direction:column;gap:10px;margin:8px 0}
+.bt5-b{background:#fff8e6;border:3px solid #111;box-shadow:4px 4px 0 #111;padding:9px 12px}
+.bt5-b.done{background:#e3f1d6}
+.bt5-h{display:flex;justify-content:space-between;align-items:center}.bt5-h b{font:20px Impact,sans-serif;letter-spacing:1px}.bt5-h em{font-style:normal;font-weight:bold;color:#a0700a}
+.bt5-b p{font-size:14px;margin:3px 0 6px}
+.bt5-pg{position:relative;height:18px;background:#d8ccb0;border:2px solid #111}
+.bt5-pg i{position:absolute;left:0;top:0;bottom:0;background:var(--y)}.bt5-b.done .bt5-pg i{background:#5aa55a}
+.bt5-pg span{position:relative;display:block;text-align:center;font:bold 12px/14px sans-serif}
+.bt5-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:8px}
+.bt5-a{background:#e6dcc3;border:2px solid #8a7f68;padding:7px 6px 6px;text-align:center;color:#6d6555;display:flex;flex-direction:column;align-items:center;gap:2px;min-height:118px}
+.bt5-a.got{background:#fff8e6;border:3px solid #111;box-shadow:3px 3px 0 #111;color:#111}
+.bt5-g{width:34px;height:34px;border-radius:50%;background:#bfb498;color:#fff;font:bold 18px/34px sans-serif}
+.bt5-a.got .bt5-g{background:var(--red);box-shadow:0 0 0 3px var(--y)}
+.bt5-a b{font-size:13px}.bt5-a small{font-size:11px;line-height:1.25;color:inherit;opacity:.8}
+.bt5-a em{font-style:normal;font-size:11px;font-weight:bold;margin-top:auto}.bt5-a.got em{color:#2f8a2f}
+.bt5-mini{display:block;width:80%;height:5px;background:#cfc3a6;margin-top:auto}.bt5-mini s{display:block;height:100%;background:#a0700a}
+#bt5t{position:absolute;right:16px;top:150px;min-width:220px;background:#fff8e6;color:#111;border:3px solid #111;box-shadow:5px 5px 0 #111;padding:7px 12px;transform:translateX(130%);transition:transform .3s cubic-bezier(.2,1.4,.5,1);pointer-events:none;z-index:6}
+#bt5t.on{transform:none}
+#bt5t small{display:block;font:bold 11px sans-serif;color:#a0700a;letter-spacing:2px}#bt5t.ach small{color:var(--red)}
+#bt5t b{display:block;font-size:15px;margin:1px 0}#bt5t em{font-style:normal;font:18px Impact,sans-serif;color:#2f8a2f}
+
+/* ---------- 第五批：随机事件 ev5 ---------- */
+#ev5{position:absolute;left:50%;top:98px;transform:translate(-50%,-14px);width:340px;background:#fff8e6;color:#111;border:3px solid #111;box-shadow:5px 5px 0 #111;padding:6px 12px 8px;opacity:0;transition:opacity .2s,transform .25s;pointer-events:none;z-index:5}
+#ev5.on{opacity:1;transform:translate(-50%,0)}
+#ev5.gold{background:#ffe9a0;border-color:#6a4a00}
+#ev5.win{background:#e3f1d6}#ev5.fail{background:#e4dfd6;color:#666}
+.ev5-h{display:flex;justify-content:space-between;align-items:center}.ev5-h b{font:19px Impact,sans-serif;letter-spacing:1px}.ev5-h span{font:20px Impact,sans-serif;color:var(--red)}
+#ev5 p{font-size:14px;margin:2px 0 5px}#ev5 p em{font-style:normal;font-weight:bold;color:var(--red);margin-left:4px}
+.ev5-bar{display:block;height:7px;background:#d8ccb0;border:2px solid #111}.ev5-bar s{display:block;height:100%;background:var(--red);transition:width .2s linear}
+#ev5.gold .ev5-bar s{background:#d9a400}
+#ev5 small{display:block;font-size:11px;color:#8a6d1f;margin-top:4px}
+#ev5 .ev5-r{font-weight:bold;margin:2px 0 0}

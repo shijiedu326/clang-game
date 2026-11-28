@@ -103,6 +103,7 @@ function radar(t) {
     if (e.invuln && !e.t.boss) continue;
     rc.fillStyle = e.t.boss ? '#b01e8a' : e.type === 'hauler' ? '#ffb000' : '#ff3b2f'; rc.strokeStyle = '#000'; rc.lineWidth = 2;
     rc.beginPath(); rc.arc(c + px, c + py, e.t.boss ? 10 : e.type === 'hauler' ? 7 : 5, 0, 7); rc.fill(); rc.stroke();
+    if (e.gold) { rc.fillStyle = Math.floor(t * 8) % 2 ? '#ffe14a' : '#fff'; rc.beginPath(); rc.arc(c + px, c + py, 8, 0, 7); rc.fill(); rc.stroke(); }
     if (e.lock > 0 && Math.floor(t * 12) % 2) { rc.strokeStyle = '#ff3b2f'; rc.beginPath(); rc.arc(c + px, c + py, 10, 0, 7); rc.stroke(); }
   }
   rc.fillStyle = '#f5c518'; rc.strokeStyle = '#000'; rc.lineWidth = 2;
@@ -120,7 +121,7 @@ export function updateHud(dt, S, ev) {
   // 顶条
   comboHud(S);
   $('lvl').textContent = S.level; $('left').textContent = S.toSpawn.length + enemies.length + (S.bossPending ? 1 : 0); $('score').textContent = S.score; $('parts').textContent = Math.floor(S.parts || 0);
-  $('topbar').querySelector('.tag').textContent = (S.daily ? '每日 · ' : '') + difficulty(S.level);
+  $('topbar').querySelector('.tag').textContent = (S.daily ? '每日 · ' : S.diff === 'easy' ? '轻松模式 · ' : S.diff === 'hard' ? '硬核模式 · ' : '') + difficulty(S.level);
   const sp = $('special'); const stxt = S.plan && S.plan.boss ? '★ BOSS 战' : S.special ? '特殊关卡 · ' + SPECIALS[S.special] : '';
   sp.hidden = !stxt; if (stxt && sp.textContent !== stxt) sp.textContent = stxt;
   // Boss 进度条：5 10 15 20 25 30

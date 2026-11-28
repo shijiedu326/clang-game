@@ -12,6 +12,7 @@ export const P = {
 export const playerHooks = { onHurt: null };
 export const actor = { e: null };
 export function hurtPlayer(n, from, force = false, by = null) {
+  n *= P.takeMul || 1;
   if (P.hurtT > 0 && n < 20 && !force) return;
   let a = 0; if (P.armor > 0) { a = Math.min(P.armor, n * 0.7); P.armor -= a; n -= a; }
   P.hp -= n; P.hurtT = 0.35; playerHooks.onHurt && playerHooks.onHurt(n, from, by || actor.e, a);
@@ -35,7 +36,7 @@ export function initInput(canvas, onLock) {
 }
 
 export function resetPlayer() {
-  P.speed = 9; P.jump = 8.5; P.maxHp = 100; P.maxArmor = 50; P.dashT = 0; P.slowT = 0; P.wind = null;
+  P.speed = 9; P.jump = 8.5; P.maxHp = 100; P.maxArmor = 50; P.dashT = 0; P.slowT = 0; P.wind = null; P.takeMul = 1;
   P.pos.set(0, 0, 8); P.vel.set(0, 0, 0); P.hp = P.maxHp; P.armor = P.maxArmor; P.yaw = 0; P.pitch = 0; P.hook = null; P.onGround = true;
 }
 

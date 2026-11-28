@@ -16,7 +16,7 @@ export function srcName(by) {
   return '不明伤害';
 }
 export function runStart(S) {
-  RL.run = { at: Date.now(), mode: S.daily ? 'daily' : 'normal', start: S.startLevel, end: S.startLevel, score: 0, result: '', cause: null, levels: [], hurt: {} };
+  RL.run = { at: Date.now(), mode: S.daily ? 'daily' : 'normal', diff: S.diff || 'normal', start: S.startLevel, end: S.startLevel, score: 0, result: '', cause: null, levels: [], hurt: {} };
   RL.lv = null; RL.last = null;
 }
 export function lvStart(lv, t, tut) { if (RL.run) RL.lv = { lv, t0: t, dmg: 0, arm: 0, kills: 0, hits: 0, rev: 0, tut: !!tut }; }
@@ -72,7 +72,7 @@ export function statsPage(p, close) {
   const lvs = Object.keys(T.lv).map(Number).sort((a, b) => a - b);
   const runRow = (R, i) => {
     const d = new Date(R.at), dt = `${d.getMonth() + 1}/${d.getDate()} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
-    return `<div class="st4-run${open === i ? ' on' : ''}" data-i="${i}"><div class="st4-rh"><span>${dt}</span><em class="${R.mode}">${R.mode === 'daily' ? '每日' : '普通'}</em><span>第 ${R.start}→${R.end} 关</span><b>${R.score}</b><span class="st4-c" title="${R.cause || ''}">${R.result === 'dead' ? '☠ ' + R.cause : '退出'}</span></div>
+    return `<div class="st4-run${open === i ? ' on' : ''}" data-i="${i}"><div class="st4-rh"><span>${dt}</span><em class="${R.mode} ${R.diff || ''}">${R.mode === 'daily' ? '每日' : { easy: '轻松', hard: '硬核' }[R.diff] || '普通'}</em><span>第 ${R.start}→${R.end} 关</span><b>${R.score}</b><span class="st4-c" title="${R.cause || ''}">${R.result === 'dead' ? '☠ ' + R.cause : '退出'}</span></div>
       ${open === i ? lvTable(R) + (topHurt(R).length ? `<div class="st4-hurt">伤害来源：${topHurt(R).slice(0, 5).map(([n, v]) => `${n} <b>${Math.round(v)}</b>`).join(' · ')}</div>` : '') : ''}</div>`;
   };
   p.innerHTML = close + `<h3>战绩 RECORDS <small>自动记录：每关用时、掉血、击杀，每局死因</small> <button class="st4-copy">复制数据 JSON</button></h3>

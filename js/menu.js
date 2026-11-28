@@ -6,14 +6,16 @@ import { BOSS_ORDER } from './bosses.js';
 import { MAPS, mapForLevel } from './world.js';
 import { garagePage, dailyPage } from './garage.js';
 import { statsPage } from './runlog.js';
+import { DIFFS } from './diff.js';
+import { questsPage, bountyDone } from './quests.js';
 
 // 菜单：主菜单 / 暂停 / 结算 三种导航，子页面：选关、图鉴、设置
 export const menu = { on: {}, portrait: null, mode: null };
 const $ = id => document.getElementById(id);
 const NAV = {
-  main: [['start', '开始游戏 ▶', 1], ['daily', '每日挑战 DAILY'], ['levels', '选关'], ['garage', '车库 GARAGE'], ['codex', '图鉴 CODEX'], ['stats', '战绩'], ['settings', '设置']],
+  main: [['start', '开始游戏 ▶', 1], ['daily', '每日挑战 DAILY'], ['levels', '选关'], ['garage', '车库 GARAGE'], ['quests', '悬赏 · 成就'], ['codex', '图鉴 CODEX'], ['stats', '战绩'], ['settings', '设置']],
   pause: [['resume', '继续 ▶', 1], ['settings', '设置'], ['codex', '图鉴 CODEX'], ['quit', '回主菜单']],
-  over: [['retry', '再来一次 ▶', 1], ['garage', '车库 GARAGE'], ['stats', '战绩'], ['levels', '选关'], ['quit', '回主菜单']],
+  over: [['retry', '再来一次 ▶', 1], ['garage', '车库 GARAGE'], ['quests', '悬赏 · 成就'], ['stats', '战绩'], ['levels', '选关'], ['quit', '回主菜单']],
 };
 export function showMenu(mode, info = '') {
   menu.mode = mode;
@@ -22,12 +24,14 @@ export function showMenu(mode, info = '') {
   $('nav').querySelectorAll('button').forEach(b => b.onclick = () => act(b.dataset.k));
   $('mtitle').innerHTML = mode === 'pause' ? '<div class="logo sm">PAUSED</div>' : mode === 'over' ? '<div class="logo sm red">GAME OVER</div>' : '<div class="logo big"><span class="l1">SCRAP</span><span class="l2">RIOT!</span><i class="bolt">⚙</i></div><div class="sub">废铁暴动 · 拆机废品场</div><div class="tag3">SCRAP. SHOOT. SURVIVE.</div>';
   $('minfo').innerHTML = info || (mode === 'main' ? mainInfo() : '');
-  page(null);
+  bindDiff(); page(null);
 }
-const mainInfo = () => `最高分 <b>${save.best}</b> · 最远第 <b>${save.bestLevel || 0}</b> 关 · 已玩 <b>${save.runs}</b> 局<br><span class="gr-earn">⚙ 车库零件 <b>${save.parts}</b></span>`;
+const diffHtml = () => { const d = DIFFS[settings.diff] ? settings.diff : 'normal'; return `<div class="df5"><span class="df5-l">难度</span><span class="df5-seg">${Object.keys(DIFFS).map(k => `<button data-d="${k}" class="df5-${k}${k === d ? ' on' : ''}">${DIFFS[k].name}</button>`).join('')}</span><small>${DIFFS[d].desc}</small></div>`; };
+function bindDiff() { $('minfo').querySelectorAll('.df5-seg button').forEach(b => b.onclick = () => { settings.diff = b.dataset.d; saveSettings(); refreshInfo(); }); }
+const mainInfo = () => diffHtml() + `最高分 <b>${save.best}</b> · 最远第 <b>${save.bestLevel || 0}</b> 关 · 已玩 <b>${save.runs}</b> 局<br><span class="gr-earn">⚙ 车库零件 <b>${save.parts}</b></span> · <span class="bt5-mi">今日悬赏 <b>${bountyDone()}</b>/3</span>`;
 // 车库里花了零件，左边的数字跟着变
 function refreshInfo() {
-  if (menu.mode === 'main') $('minfo').innerHTML = mainInfo();
+  if (menu.mode === 'main') { $('minfo').innerHTML = mainInfo(); bindDiff(); }
   else { const b = $('minfo').querySelector('.gr-earn b:last-child'); if (b) b.textContent = save.parts; }
 }
 export function hideMenu() { $('menu').style.display = 'none'; page(null); }
@@ -43,6 +47,7 @@ function page(k) {
   const close = '<button class="x" title="关闭">✕</button>';
   if (k === 'garage') garagePage(p, close, () => { refreshInfo(); });
   else if (k === 'stats') return statsPage(p, close);
+  else if (k === 'quests') return questsPage(p, close);
   else if (k === 'daily') dailyPage(p, close, () => { menu.lastStart = 1; menu.lastMode = 'daily'; menu.on.start(1, 'daily'); });
   else if (k === 'levels') {
     const bossName = lv => TYPES[BOSS_ORDER[(lv / 5 - 1) % 6]].name;

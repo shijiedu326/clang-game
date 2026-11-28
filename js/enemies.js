@@ -77,18 +77,19 @@ function updEnemies(dt, t) {
       if (p) { smoke(e.pos.clone(), 3, 0.8); e.pos.set(p.x, groundAt(p.x, p.z, e.t.r, 0), p.z); smoke(e.pos.clone().setY(e.pos.y + 0.5), 4, 0.9, 0xe6d3a8, 1); }
       e.losT = 0;
     }
-    const goal = (e.type === 'grunt' || e.type === 'hauler') ? navGoal(e) : null;
+    const goal = (e.type === 'grunt' || e.type === 'hauler') && !e.gold ? navGoal(e) : null;
     const gdx = goal ? goal.x - e.pos.x : dx, gdz = goal ? goal.z - e.pos.z : dz, gd = Math.hypot(gdx, gdz) || 1;
     e.nav = !!goal;
     const ty = Math.atan2(-gdx, -gdz);
     if (e.type === 'hauler') {
       let df = ty - e.yaw; df = Math.atan2(Math.sin(df), Math.cos(df));
       e.yaw += Math.max(-1.0 * dt, Math.min(1.0 * dt, df));
-    } else e.yaw = ty;
+    } else e.yaw = e.gold && dist < 34 ? ty + Math.PI : ty;
     let want = 0;
     if (e.type === 'grunt' || e.type === 'hauler' || e.disarmed) want = 1;
     else want = dist > 18 ? 1 : dist < 11 ? -1 : 0;
     if (e.type === 'spotter' && e.lock > 0) want = 0;
+    if (e.gold) want = dist < 34 ? -1 : 0.3; // 金色机器人：见人就跑
     // 被勾锁拽过来：飞向玩家，落地后晕一下
     if (e.pulled > 0) {
       e.pulled -= dt; e.stun = 0.9; e.lock = 0; if (e.laser) e.laser.visible = false;
@@ -134,7 +135,7 @@ function updEnemies(dt, t) {
     if (e.disarmed && e.laser) { e.lock = 0; e.laser.visible = false; }
     if (e.type === 'grunt' || e.type === 'hauler' || e.disarmed) {
       const reach = e.t.r + P.r + 0.5;
-      if (dist < reach && Math.abs(P.pos.y - e.pos.y) < 1.6) {
+      if (dist < reach && Math.abs(P.pos.y - e.pos.y) < 1.6 && !e.gold) {
         e.cd -= dt;
         if (e.cd <= 0) {
           // 部位被打掉后伤害变低：拾荒机每掉一只钳子 -40%，重装机没了推土铲减半，远射机没枪只能拿脑袋撞
@@ -304,5 +305,11 @@ export function killEnemy(e, dir, power = 1) {
   const k = enemies.indexOf(e); if (k >= 0) enemies.splice(k, 1);
   if (e.t.onDeath) e.t.onDeath(e);
   hooks.onKill && hooks.onKill(e);
+}
+// 不算击杀地移走（金色机器人逃跑）
+export function removeEnemy(e) {
+  const k = enemies.indexOf(e); if (k < 0) return; enemies.splice(k, 1); e.dead = true;
+  smoke(new THREE.Vector3(e.pos.x, e.pos.y + 0.6, e.pos.z), 6, 1.1, 0xf5d36a, 1.4);
+  scene.remove(e.mesh); if (e.laser) scene.remove(e.laser);
 }
 export function clearEnemies() { for (const e of enemies) { scene.remove(e.mesh); if (e.laser) scene.remove(e.laser); } enemies.length = 0; }
