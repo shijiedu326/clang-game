@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { P, eyePos, hurtPlayer } from './player.js';
+import { P, eyePos, hurtPlayer, actor } from './player.js';
 import { BOSS_TYPES } from './bosses.js';
 import { CRITTER_TYPES } from './critters.js';
 import { CRITTER2_TYPES, detonateMines } from './critters2.js';
@@ -53,9 +53,10 @@ export function spawn(type, x, z, hpMul = 1) {
 
 
 const _a = new THREE.Vector3(), _b = new THREE.Vector3();
-export function updateEnemies(dt, t) {
+export function updateEnemies(dt, t) { updEnemies(dt, t); actor.e = null; }
+function updEnemies(dt, t) {
   for (let i = enemies.length - 1; i >= 0; i--) {
-    const e = enemies[i];
+    const e = enemies[i]; actor.e = e;
     if (e.dead) continue;
     if (e.flash > 0) { e.flash -= dt; if (e.flash <= 0) setFlash(e.rig, false); }
     // 中弹击退
@@ -85,7 +86,7 @@ export function updateEnemies(dt, t) {
       e.yaw += Math.max(-1.0 * dt, Math.min(1.0 * dt, df));
     } else e.yaw = ty;
     let want = 0;
-    if (e.type === 'grunt' || e.type === 'hauler') want = 1;
+    if (e.type === 'grunt' || e.type === 'hauler' || e.disarmed) want = 1;
     else want = dist > 18 ? 1 : dist < 11 ? -1 : 0;
     if (e.type === 'spotter' && e.lock > 0) want = 0;
     // 被勾锁拽过来：飞向玩家，落地后晕一下
@@ -130,13 +131,15 @@ export function updateEnemies(dt, t) {
     }
     e.mesh.rotation.y = e.yaw;
     e.mesh.rotation.z = e.type === 'hauler' ? Math.sin(e.walk * 3) * 0.01 : 0;
-    if (e.type === 'grunt' || e.type === 'hauler') {
+    if (e.disarmed && e.laser) { e.lock = 0; e.laser.visible = false; }
+    if (e.type === 'grunt' || e.type === 'hauler' || e.disarmed) {
       const reach = e.t.r + P.r + 0.5;
       if (dist < reach && Math.abs(P.pos.y - e.pos.y) < 1.6) {
         e.cd -= dt;
         if (e.cd <= 0) {
-          hurtPlayer(e.type === 'hauler' ? 28 : 10, e.pos);
-          if (e.type === 'hauler') { P.vel.x += dx / dist * 14; P.vel.z += dz / dist * 14; P.vel.y = 5; }
+          // 部位被打掉后伤害变低：拾荒机每掉一只钳子 -40%，重装机没了推土铲减半，远射机没枪只能拿脑袋撞
+          hurtPlayer(meleeDmg(e), e.pos);
+          if (e.type === 'hauler' && !e.noBlade) { P.vel.x += dx / dist * 14; P.vel.z += dz / dist * 14; P.vel.y = 5; }
           e.cd = 0.9 / (e.spd || 1);
         }
       }
@@ -169,6 +172,39 @@ export function updateEnemies(dt, t) {
 }
 
 const ty0 = (dx, dz) => Math.atan2(-dx, -dz);
+function meleeDmg(e) {
+  if (e.type === 'hauler') return e.noBlade ? 14 : 28;
+  if (e.disarmed) return 6;
+  return Math.round(10 * Math.max(0.25, 1 - 0.4 * (e.armsLost || 0)));
+}
+// ---------- 部位破坏 ----------
+// 打中哪里：rayHits 记下命中点，damageEnemy 按高度和左右判断是不是打在胳膊 / 枪 / 推土铲上
+let rayStamp = 0;
+const NARROW = { grunt: 0.55, spotter: 0.6 };
+function breakPart(e, piece, from, msg) {
+  piece.updateMatrixWorld(true);
+  const o = new THREE.Vector3().setFromMatrixPosition(piece.matrixWorld);
+  const push = from ? new THREE.Vector3(from.x, 0.4, from.z).multiplyScalar(6) : null;
+  scatter(piece, o.clone().addScaledVector(from || new THREE.Vector3(), -0.4), push, 1.15);
+  piece.traverse(m => { if (m.isMesh) m.userData.part = false; }); piece.visible = false;
+  burst(o, 0xffb000, 12, 8, 0.1); flashStar(o, 0.8); smoke(o, 3, 0.6, 0x6a625a, 1.2);
+  popText(msg, o.clone().add(new THREE.Vector3(0, 0.5, 0)), 'crit');
+  hooks.onBreak && hooks.onBreak(e, msg);
+}
+function partHit(e, R, dealt, from, armorHit) {
+  const hy = (R.y - e.pos.y) / e.t.h, lat = R.lat;
+  if (e.type === 'grunt' && e.rig.arms.length && hy > 0.28 && hy < 0.78 && Math.abs(lat) > 0.42) {
+    const i = lat < 0 ? 0 : 1, arm = e.rig.arms[i]; if (!arm.visible) return;
+    e.armDmg = e.armDmg || [0, 0]; e.armDmg[i] += dealt;
+    if (e.armDmg[i] >= Math.max(10, e.maxHp * 0.35)) { e.armsLost = (e.armsLost || 0) + 1; breakPart(e, arm, from, e.armsLost > 1 ? 'NO ARMS!' : 'ARM OFF!'); }
+  } else if (e.type === 'spotter' && !e.disarmed && e.rig.gunArm && hy > 0.5 && hy < 0.8 && lat > 0.3) {
+    e.gunDmg = (e.gunDmg || 0) + dealt;
+    if (e.gunDmg >= Math.max(8, e.maxHp * 0.35)) { e.disarmed = true; breakPart(e, e.rig.gunArm, from, 'DISARMED!'); }
+  } else if (e.type === 'hauler' && armorHit && !e.noBlade && e.rig.blade) {
+    e.bladeDmg = (e.bladeDmg || 0) + armorHit;
+    if (e.bladeDmg >= e.maxHp * 0.4) { e.noBlade = true; breakPart(e, e.rig.blade, from, 'ARMOR BREAK!'); }
+  }
+}
 // 范围伤害（连锁爆破用）
 // kind: 'boom' 时有伤害数字；kb>0 时把敌人炸飞。返回打中几个
 export function blast(center, radius, dmg, src, kind = '', kb = 0) {
@@ -197,6 +233,7 @@ function absorb(e, d, kind) {
 export function rayEnemies(o, d, max) { return rayHits(o, d, max, false); }
 export function rayEnemiesAll(o, d, max) { return rayHits(o, d, max, true); }
 function rayHits(o, d, max, all) {
+  rayStamp++;
   let best = null; const out = all ? [] : null;
   for (const e of enemies) {
     if (e.dead) continue;
@@ -208,8 +245,12 @@ function rayHits(o, d, max, all) {
     let t = (-b - Math.sqrt(disc)) / a; if (t < 0) t = (-b + Math.sqrt(disc)) / a;
     if (t < 0 || t > max) continue;
     const y = o.y + d.y * t; if (y < y0 || y > y1) continue;
+    // 横向位置：-1 左边 … +1 右边（按模型自己的朝向算）
+    const yw = e.mesh.rotation.y, lat = ((ox + d.x * t) * Math.cos(yw) - (oz + d.z * t) * Math.sin(yw)) / e.t.r;
+    e._ray = { f: rayStamp, y, lat };
     const hd = e.t.head;
-    const h = { e, t, head: !!hd && y > y0 + e.t.h * hd[0] && y < y0 + e.t.h * hd[1] };
+    // 拾荒机 / 远射机的脑袋只在中间：打在肩膀两侧算打胳膊，不算爆头
+    const h = { e, t, head: !!hd && y > y0 + e.t.h * hd[0] && y < y0 + e.t.h * hd[1] && !(NARROW[e.type] && Math.abs(lat) > NARROW[e.type]) };
     if (all) out.push(h); else if (!best || t < best.t) best = h;
   }
   return all ? out.sort((a, b) => a.t - b.t) : best;
@@ -225,17 +266,18 @@ export function damageEnemy(e, dmg, head, fromDir, splash = false, kind = '') {
     e.hp -= absorb(e, dmg, kind);
     if (kind !== 'burn') { e.flash = 0.06; setFlash(e.rig, true); }
     if (kind && dmg >= 1) popText(String(Math.round(dmg)), new THREE.Vector3(e.pos.x + (Math.random() - .5) * .6, e.pos.y + e.t.h * (0.5 + Math.random() * .4), e.pos.z), 'el-' + kind);
-    if (e.hp <= 0) { killEnemy(e, fromDir); return 'kill'; } return 'hit';
+    if (e.hp <= 0) { killEnemy(e, fromDir, kind === 'boom' ? 1.8 : 1); return 'kill'; } return 'hit';
   }
   if (e.invuln) { if (Math.random() < 0.3) popText('MISS', new THREE.Vector3(e.pos.x, e.pos.y + 0.5, e.pos.z), 'clang'); return 'armor'; }
   if (head) { m *= mods.headMul; tag = 'CRIT!'; cls = 'crit'; }
   if (e.exposed) { m *= 2; tag = tag || 'WEAK!'; cls = 'crit'; }
   if (e.t.bodyArmor && !head) m *= e.t.bodyArmor;
   if (e.armorAll && !head && !e.exposed) { m *= e.armorAll; res = 'armor'; tag = 'TINK!'; cls = 'clang'; }
-  if (e.t.frontArmor && !(e.guardDown > 0)) {
+  let armorHit = 0;
+  if (e.t.frontArmor && !e.noBlade && !(e.guardDown > 0)) {
     const fx = -Math.sin(e.yaw), fz = -Math.cos(e.yaw);
     const dot = -(fromDir.x * fx + fromDir.z * fz);
-    if (dot > 0.3) { m *= mods.armorK; tag = 'TINK!'; cls = 'clang'; res = 'armor'; } else { m *= 1.6; tag = 'BACK!'; cls = 'crit'; }
+    if (dot > 0.3) { m *= mods.armorK; tag = 'TINK!'; cls = 'clang'; res = 'armor'; armorHit = dmg; } else { m *= 1.6; tag = 'BACK!'; cls = 'crit'; }
   }
   const dealt = dmg * m;
   e.hp -= absorb(e, dealt, kind); e.flash = 0.06; setFlash(e.rig, true); e.hitT = 0; e.lastHead = head;
@@ -243,14 +285,16 @@ export function damageEnemy(e, dmg, head, fromDir, splash = false, kind = '') {
   const pos = new THREE.Vector3(e.pos.x, e.pos.y + e.t.h * (head ? .92 : .6), e.pos.z);
   popText(tag || String(Math.round(dealt)), pos.clone().add(new THREE.Vector3((Math.random() - .5) * .5, .3, 0)), cls || 'num');
   burst(pos, res === 'armor' ? 0xfff1a0 : head ? 0xff4a2a : 0xffd21f, res === 'armor' ? 8 : head ? 9 : 4, 6);
-  if (e.hp <= 0) { killEnemy(e, fromDir); return 'kill'; }
+  const R = e._ray; e._ray = null;
+  if (R && R.f === rayStamp && !head && e.hp > 0) partHit(e, R, dealt, fromDir, armorHit);
+  if (e.hp <= 0) { killEnemy(e, fromDir, head ? 1.5 : 1); return 'kill'; }
   return res;
 }
-export function killEnemy(e, dir) {
+export function killEnemy(e, dir, power = 1) {
   e.dead = true;
   const c = new THREE.Vector3(e.pos.x, e.pos.y + e.t.h * 0.5, e.pos.z);
   setFlash(e.rig, false);
-  scatter(e.mesh, c.clone().addScaledVector(dir || new THREE.Vector3(), -0.5), dir ? new THREE.Vector3(dir.x, 0, dir.z).multiplyScalar(e.t.boss ? 3 : 7) : null);
+  scatter(e.mesh, c.clone().addScaledVector(dir || new THREE.Vector3(), -0.5), dir ? new THREE.Vector3(dir.x, 0, dir.z).multiplyScalar(e.t.boss ? 3 : 7) : null, e.t.boss ? 1 : power);
   scene.remove(e.mesh); if (e.laser) scene.remove(e.laser);
   flashStar(c, e.type === 'hauler' ? 2.4 : 1.4);
   smoke(c, e.type === 'hauler' ? 9 : 5, e.type === 'hauler' ? 1.5 : 0.9, 0xd8d0c0, 1.8);

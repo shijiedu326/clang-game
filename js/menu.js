@@ -1,18 +1,19 @@
-import { settings, save, saveSettings, DEFAULTS } from './save.js';
+import { settings, save, saveSettings, saveProgress, DEFAULTS } from './save.js';
 import { TYPES } from './enemies.js';
 import { POOL } from './cards.js';
 import { ICON } from './hud.js';
 import { BOSS_ORDER } from './bosses.js';
 import { MAPS, mapForLevel } from './world.js';
 import { garagePage, dailyPage } from './garage.js';
+import { statsPage } from './runlog.js';
 
 // 菜单：主菜单 / 暂停 / 结算 三种导航，子页面：选关、图鉴、设置
 export const menu = { on: {}, portrait: null, mode: null };
 const $ = id => document.getElementById(id);
 const NAV = {
-  main: [['start', '开始游戏 ▶', 1], ['daily', '每日挑战 DAILY'], ['levels', '选关'], ['garage', '车库 GARAGE'], ['codex', '图鉴 CODEX'], ['settings', '设置']],
+  main: [['start', '开始游戏 ▶', 1], ['daily', '每日挑战 DAILY'], ['levels', '选关'], ['garage', '车库 GARAGE'], ['codex', '图鉴 CODEX'], ['stats', '战绩'], ['settings', '设置']],
   pause: [['resume', '继续 ▶', 1], ['settings', '设置'], ['codex', '图鉴 CODEX'], ['quit', '回主菜单']],
-  over: [['retry', '再来一次 ▶', 1], ['garage', '车库 GARAGE'], ['levels', '选关'], ['quit', '回主菜单']],
+  over: [['retry', '再来一次 ▶', 1], ['garage', '车库 GARAGE'], ['stats', '战绩'], ['levels', '选关'], ['quit', '回主菜单']],
 };
 export function showMenu(mode, info = '') {
   menu.mode = mode;
@@ -41,6 +42,7 @@ function page(k) {
   const p = $('page'); p.className = k ? 'on p-' + k : ''; if (!k) { p.innerHTML = ''; return; }
   const close = '<button class="x" title="关闭">✕</button>';
   if (k === 'garage') garagePage(p, close, () => { refreshInfo(); });
+  else if (k === 'stats') return statsPage(p, close);
   else if (k === 'daily') dailyPage(p, close, () => { menu.lastStart = 1; menu.lastMode = 'daily'; menu.on.start(1, 'daily'); });
   else if (k === 'levels') {
     const bossName = lv => TYPES[BOSS_ORDER[(lv / 5 - 1) % 6]].name;
@@ -82,10 +84,11 @@ function page(k) {
       ${row('sfx', '音效音量', 0, 1, 0.01, pc)}
       <label class="st"><span>画质</span><span class="seg">${['high', 'mid', 'low'].map(q => `<button data-q="${q}" class="${settings.quality === q ? 'on' : ''}">${{ high: '高', mid: '中', low: '低（不卡优先）' }[q]}</button>`).join('')}</span></label>
       <p class="tip">高：阴影 + 1.5 倍清晰度；中：阴影 + 1 倍；低：关阴影、降分辨率。设置自动保存。</p>
-      <button class="reset">恢复默认</button>`;
+      <button class="reset">恢复默认</button> <button class="tu4-re">${save.tut ? '重看新手引导' : '新手引导：下次开局会出现'}</button>`;
     const fmts = { sens: v => (+v).toFixed(2) + '×', fov: v => v + '°', music: pc, sfx: pc };
     p.querySelectorAll('input[type=range]').forEach(r => r.oninput = () => { settings[r.dataset.k] = +r.value; p.querySelector(`[data-v=${r.dataset.k}]`).textContent = fmts[r.dataset.k](r.value); saveSettings(); menu.on.apply(); });
     p.querySelectorAll('.seg button').forEach(b => b.onclick = () => { settings.quality = b.dataset.q; saveSettings(); menu.on.apply(); page('settings'); });
+    p.querySelector('.tu4-re').onclick = () => { save.tut = 0; saveProgress(); page('settings'); };
     p.querySelector('.reset').onclick = () => { Object.assign(settings, DEFAULTS); saveSettings(); menu.on.apply(); page('settings'); };
   }
   p.querySelector('.x').onclick = () => page(null);

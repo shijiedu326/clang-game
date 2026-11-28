@@ -185,7 +185,7 @@ function spotter() {
   const arm2 = pivot(body, -0.3, 1.46, -0.05);
   SP(arm2, 0.08, BLK, 0, 0, 0);
   limb(arm2, [0, 0, 0], [0.18, -0.16, -0.42], 0.075, TEAL);
-  return { g, body, legs, arms: [], head, lens, kind: 'spotter', eyeLocal: new THREE.Vector3(0, 1.89, -0.5) };
+  return { g, body, legs, arms: [], gunArm: arm, head, lens, kind: 'spotter', eyeLocal: new THREE.Vector3(0, 1.89, -0.5) };
 }
 
 // ============ 重装机：黄色方头推土机，凶眼大铲，背后红色散热口是弱点 ============
@@ -238,7 +238,7 @@ function hauler() {
   RB(blade, 2.36, 0.1, 0.24, BLK, 0, 0.6, 0.14, 0.35, 0, 0, 0.03);
   for (let i = 0; i < 7; i++) RB(blade, 0.14, 0.16, 0.08, CRM, -0.9 + i * 0.3, -0.58, -0.05, -0.3, 0, 0, 0.02);
   for (const s of [-1, 1]) RB(blade, 0.14, 1.1, 0.26, BLK, s * 1.12, 0, 0.04, 0, 0, 0, 0.04);
-  return { g, body, legs: [], arms: [], head, tracks, eyes, kind: 'hauler', stacks: [new THREE.Vector3(-0.4, 2.8, 0.67), new THREE.Vector3(0.4, 2.8, 0.67)], eyeLocal: new THREE.Vector3(0, 1.78, -0.35) };
+  return { g, body, legs: [], arms: [], blade, head, tracks, eyes, kind: 'hauler', stacks: [new THREE.Vector3(-0.4, 2.8, 0.67), new THREE.Vector3(0.4, 2.8, 0.67)], eyeLocal: new THREE.Vector3(0, 1.78, -0.35) };
 }
 
 export const BUILD = { grunt, spotter, hauler };

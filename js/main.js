@@ -4,7 +4,7 @@ import './maps.js';
 import { initWeather, setWeather, updateWeather, wHooks as weatherHooks } from './weather.js';
 import { InkPass } from './post.js';
 import { P, keys, initInput, updatePlayer, resetPlayer, eyePos, playerHooks } from './player.js';
-import { initFx, updateFx, clearDecals, flashStar, smoke, popText } from './fx.js';
+import { initFx, updateFx, clearDecals, flashStar, smoke, popText, fxHooks } from './fx.js';
 import { enemies, initEnemies, updateEnemies, spawn, hooks, clearEnemies, blast, TYPES } from './enemies.js';
 import { BUILD, animate } from './robots.js';
 import { W, DEFS, updateWeapons, resetWeapons, switchTo, updateVM, vmScene, vmCam, wHooks, reloadProgress } from './weapons.js';
@@ -25,6 +25,8 @@ import { initRockets, updateRockets, clearRockets, rHooks } from './rockets.js';
 import { initCritters2, updateMines, clearMines, c2Hooks } from './critters2.js';
 import { applyMeta, partsFor, bankParts, dailyInfo, dailyTry, dailyRecord, keyText, RULES } from './meta.js';
 import { seeded } from './rng.js';
+import { runStart, lvStart, lvEnd, runEnd, logHurt, logKill, logRevive, overHtml, RL } from './runlog.js';
+import { TUT, initTut, tutWanted, startTut, stopTut, tutEvent, updateTut } from './tutorial.js';
 import { initElites, updateElites, clearElites, makeElite, onEliteKill, eliteHooks, eliteChance, ELITE_TYPES, AFFIX } from './elites.js';
 
 const $ = id => document.getElementById(id);
@@ -62,7 +64,7 @@ function startLevel(lv) {
   const mid = mapForLevel(lv), moved = setMap(mid), M = MAPS[mid];
   if (moved) { P.pos.set(0, 0, 8); P.vel.set(0, 0, 0); clearDecals(); clearHazards(); }
   setWeather(M.weather);
-  S.level = lv; S.plan = plan; S.toSpawn = plan.list; S.total = plan.list.length + (plan.boss ? 1 : 0); S.killed = 0; S.between = false; S.spawnT = 1.8;
+  lvStart(lv, S.time); S.level = lv; S.plan = plan; S.toSpawn = plan.list; S.total = plan.list.length + (plan.boss ? 1 : 0); S.killed = 0; S.between = false; S.spawnT = 1.8;
   S.special = plan.special; S.scoreMul = (plan.special === 'supply' ? 2 : 1) * (D && D.rules.includes('rich') ? 1.5 : 1); setSpecial(plan.special);
   S.dropT = plan.special === 'supply' ? 6 : plan.boss ? 20 : 30;
   S.bossPending = plan.boss; S.bossE = null;
@@ -73,6 +75,7 @@ function startLevel(lv) {
   if (plan.special) setTimeout(() => comic(SPECIALS[plan.special] + '!', plan.special === 'supply' ? '#2f8a2f' : '#a8743e'), moved && lv > 1 ? 1500 : 0);
 }
 function newGame(from, mode) {
+  if (RL.run) runEnd(S, S.over ? 'dead' : 'quit', P.hp);
   clearShowcase();
   resetStats(); resetCards(); clearEnemies(); clearDecals(); clearHazards(); resetPlayer(); resetWeapons(); resetHud(); resetSkills(); clearElements(); clearElites(); clearRockets(); clearMines();
   S.score = 0; S.over = false; S.running = true; S.streak = []; S.picking = false; S.cardAt = 0; S.cards = []; S.bossesDown = []; S.complete = false; S.endless = false;
@@ -81,7 +84,7 @@ function newGame(from, mode) {
   S.daily = mode === 'daily' ? dailyInfo() : null; if (S.daily) dailyTry(S.daily.key);
   for (const id of applyMeta(S)) { S.cards.push(id); seen('card', id); }
   const L = S.daily ? 1 : from || window.__startLevel || 1;
-  S.startLevel = L;
+  S.startLevel = L; runStart(S);
   // 跳关：按每两关一张补发卡牌，优先给武器
   if (L > 1) {
     const n = Math.floor((L - 1) / 2);
@@ -90,7 +93,19 @@ function newGame(from, mode) {
     setTimeout(() => comic(`补发 ${n} 张卡!`, '#2f8a2f'), 2600);
   }
   startLevel(L);
+  if (tutWanted(mode, L)) startTut(); else stopTut(false);
+  if (RL.lv) RL.lv.tut = TUT.on;
 }
+// 新手引导：引导里的敌人刷在近处；做完了再正常刷怪
+initTut({
+  spawn() {
+    const k = S.toSpawn.indexOf('grunt'), type = k >= 0 ? S.toSpawn.splice(k, 1)[0] : S.toSpawn.shift(); if (!type) return;
+    const p = findSpot(P.pos.x, P.pos.z, 9, 16) || findSpot(P.pos.x, P.pos.z, 18, 36) || { x: 0, z: -14 };
+    spawn(type, p.x, p.z, S.plan.hpMul);
+  },
+  ok() { sfx.pick(); },
+  done() { if (!S.running || S.over) return; banner('引导完成 · 开打!', 1.8); S.spawnT = 1.2; },
+});
 // ---------- 设置 ----------
 function applySettings() {
   camera.fov = settings.fov; camera.updateProjectionMatrix();
@@ -166,7 +181,8 @@ window.G.pickCard = i => pickFn && pickFn(i);
 window.G.newGame = newGame; window.G.step = dt => step(dt);
 
 let chainDepth = 0;
-hooks.onKill = e => {
+hooks.onKill = e => { logKill();
+  tutEvent('kill');
   // 连杀：4 秒内接着杀就累计，评级越高分数倍率越高
   if (!e.noScore) { const r0 = rankOf(S.combo); S.combo++; S.comboT = 4; S.bestCombo = Math.max(S.bestCombo || 0, S.combo); const r1 = rankOf(S.combo); if (r1 > r0 && r1 >= 3) { sfx.pick(); if (r1 >= 4) comic(RANKS[r1][1] + ' RANK!', RANKS[r1][2]); } }
   S.killed++; if (!e.noScore) S.score += Math.round(e.t.score * (e.scoreMul || 1) * (S.scoreMul || 1) * (1 + rankOf(S.combo) * 0.1)); sfx.kill(e.type === 'hauler' || e.t.boss); hitMarker('kill');
@@ -187,14 +203,24 @@ hooks.onKill = e => {
   if (S.streak.length === 3) { comic('RAMPAGE!'); sfx.boom(); S.score += 300; say('rampage', { droppable: true }); }
   else if (S.streak.length === 5) { comic('UNSTOPPABLE!', '#3a7ca5'); sfx.boom(); S.score += 600; say('unstoppable', { droppable: true }); }
 };
-playerHooks.onHurt = (n, from) => { if (n >= 8 && S.combo) { S.combo = Math.floor(S.combo / 2); S.comboT = Math.min(S.comboT, 2); } S.hurtFx = Math.min(1, S.hurtFx + 0.5 + n / 40); S.shake = Math.max(S.shake, 0.5); sfx.hurt(); hurtFrom(from); };
+playerHooks.onHurt = (n, from, by, arm) => { logHurt(Math.max(0, P.hp < 0 ? n + P.hp : n), arm || 0, by); if (n >= 8 && S.combo) { S.combo = Math.floor(S.combo / 2); S.comboT = Math.min(S.comboT, 2); } S.hurtFx = Math.min(1, S.hurtFx + 0.5 + n / 40); S.shake = Math.max(S.shake, 0.5); sfx.hurt(); hurtFrom(from); };
 hooks.onSpawn = e => { dossier(e.type, portrait(e.type)); sfx.spawn(); seen('foe', e.type); };
 hooks.onLaser = () => sfx.laser();
+// 部位破坏：打掉钳子 / 枪 / 推土铲
+hooks.onBreak = (e, msg) => {
+  sfx.clang(); shakeK(e.type === 'hauler' ? 0.8 : 0.35);
+  if (e.type === 'hauler') { comic('装甲破坏!', '#d8432a'); keyHint('⚒', '推土铲被打掉了：正面不再挡子弹，撞人也轻了', 4, ''); }
+  else if (e.type === 'spotter') comic('缴械!', '#3a7ca5');
+  else if (msg === 'NO ARMS!') comic('没手了!');
+  S.breaks = (S.breaks || 0) + 1;
+};
+let clankT = 0;
+fxHooks.clank = () => { const n = performance.now(); if (n - clankT > 70) { clankT = n; sfx.tink(); } };
 hooks.onShot = () => sfx.laserShot();
 wHooks.onCharge = c => sfx.charge(c);
 rHooks.hit = h => { if (h === 3) sfx.clang(); else sfx.hit(h === 2); hitMarker(h); };
-wHooks.onFire = (k, hit) => { sfx.shot(k); if (hit === 3) sfx.clang(); else if (hit) sfx.hit(hit === 2); if (hit) hitMarker(hit); };
-wHooks.onReload = (k, t) => sfx.reload(t);
+wHooks.onFire = (k, hit) => { tutEvent('shot'); sfx.shot(k); if (hit === 3) sfx.clang(); else if (hit) sfx.hit(hit === 2); if (hit) hitMarker(hit); };
+wHooks.onReload = (k, t) => { tutEvent('reload'); sfx.reload(t); };
 SK.on.fire = () => sfx.hookFire();
 SK.on.latch = () => sfx.latch();
 SK.on.grab = e => { sfx.latch(); popText('过来!', new THREE.Vector3(e.pos.x, e.pos.y + e.t.h + 0.3, e.pos.z), 'ko'); };
@@ -247,6 +273,7 @@ menu.on.resume = () => { initAudio(); canvas.requestPointerLock(); };
 menu.on.quit = () => toMain();
 function toMain() {
   if (S.running || S.over) bankParts(S);
+  if (RL.run) runEnd(S, S.over ? 'dead' : 'quit', P.hp);
   S.running = false; S.over = false; S.picking = false; clearEnemies(); clearHazards(); clearElements(); clearElites(); clearRockets(); clearMines(); setMap('yard'); setWeather(null); setSpecial(null);
   $('hud').style.display = 'none'; const c = $('complete'); if (c) c.remove();
   P.pos.set(0, 0, 8); bgmSet('title'); buildShowcase(); showMenu('main');
@@ -259,7 +286,7 @@ function gameOver() {
     const r = dailyRecord(S.daily.key, S.score, S.level);
     info = `<span class="dy-tag">每日挑战 ${keyText(S.daily.key)}</span><br>` + info + (r.isBest ? (r.prevBest ? ` · <b>刷新今日最佳!</b>（原 ${r.prevBest}）` : ' · <b>今日首个成绩</b>') : ` · 今日最佳 <b>${r.rec.best}</b>`) + ` · 第 <b>${r.rec.tries}</b> 次`;
   } else info += S.score > prev ? ' · <b>新纪录!</b>' : ` · 最高分 <b>${save.best}</b>`;
-  info += `<br><span class="gr-earn">⚙ 带出零件 <b>+${got}</b> · 车库共 <b>${save.parts}</b></span>`;
+  info += `<br><span class="gr-earn">⚙ 带出零件 <b>+${got}</b> · 车库共 <b>${save.parts}</b></span>` + overHtml(RL.lastRun);
   showMenu('over', info);
   menu.lastStart = S.startLevel; menu.lastMode = S.daily ? 'daily' : null; bgmSet('title');
 }
@@ -305,20 +332,20 @@ function step(dt) {
   if (wasAir && P.onGround) { S.shake = Math.max(S.shake, 0.15); sfx.step(); }
   const sp = Math.hypot(P.vel.x, P.vel.z);
   if (P.onGround && sp > 3) { stepT += dt * sp; if (stepT > 2.6) { stepT = 0; sfx.step(); } }
-  ev.hit = 0; ev.kill = 0; ev.shake = 0; updateWeapons(dt, ev);
+  ev.hit = 0; ev.kill = 0; ev.shake = 0; updateWeapons(dt, ev); updateTut(dt);
   if (ev.shake) S.shake = Math.max(S.shake, ev.shake);
   updateEnemies(dt, S.time); updateFx(dt); updateHazards(dt, S.time); updateSpecials(dt); updateElements(dt); updateElites(dt, S); updateRockets(dt); updateMines(dt); updateWeather(dt, camera);
   // Boss 登场
   if (S.bossPending && !S.between) { S.bossIntroT -= dt; if (S.bossIntroT <= 0) spawnBoss(S.bossPending); }
   // 补给空投
-  if (!S.between && (S.dropT -= dt) <= 0) { S.dropT = S.special === 'supply' ? 9 : S.plan.boss ? 22 : 32; dropCrate(); sfx.hatch(); }
-  if (S.toSpawn.length && !S.between) {
+  if (!S.between && !TUT.hold && (S.dropT -= dt) <= 0) { S.dropT = S.special === 'supply' ? 9 : S.plan.boss ? 22 : 32; dropCrate(); sfx.hatch(); }
+  if (S.toSpawn.length && !S.between && !TUT.hold) {
     S.spawnT -= dt;
     const cap = Math.min(8 + S.level, 18);
     if (S.spawnT <= 0 && enemies.length < cap) { spawnOne(); S.spawnT = Math.max(0.5, 2.0 - S.level * 0.05); }
   }
   if (!S.between && !S.toSpawn.length && !enemies.length && !S.bossPending && S.running) {
-    S.between = true; S.nextT = 3.2; clearMines(); banner('STAGE CLEAR!', 2.4); sfx.jingle(true); setTimeout(() => say('stage_clear'), 300);
+    S.between = true; S.nextT = 3.2; clearMines(); lvEnd(S.time, 'clear', P.hp); banner('STAGE CLEAR!', 2.4); sfx.jingle(true); setTimeout(() => say('stage_clear'), 300);
     if (!(S.daily && S.daily.rules.includes('noheal'))) { P.armor = Math.min(P.maxArmor, P.armor + 20); P.hp = Math.min(P.maxHp, P.hp + 15 + (S.healBonus || 0)); }
     S.parts += Math.ceil(S.level / 3) * (S.partsMul || 1); bankParts(S);
     setSpecial(null);
@@ -327,8 +354,8 @@ function step(dt) {
   }
   if (S.cardAt > 0 && (S.cardAt -= dt) <= 0) openCards();
   if (S.between && !S.picking && !(S.cardAt > 0)) { S.nextT -= dt; if (S.nextT <= 0) startLevel(S.level + 1); }
-  if (P.hp <= 0 && !S.over && S.revive > 0) { S.revive--; P.hp = Math.ceil(P.maxHp / 2); P.armor = P.maxArmor; comic('备用核心启动!', '#2f8a2f'); banner('REVIVED!', 1.6); sfx.setOn(); S.shake = 1; for (const m of enemies) if (!m.dead && !m.t.heavy && m.pos.distanceTo(P.pos) < 7) { const d = new THREE.Vector3(m.pos.x - P.pos.x, 0, m.pos.z - P.pos.z).normalize(); m.kb = (m.kb || new THREE.Vector3()).addScaledVector(d, 16); } }
-  if (P.hp <= 0 && !S.over) { S.over = true; document.exitPointerLock && document.exitPointerLock(); }
+  if (P.hp <= 0 && !S.over && S.revive > 0) { S.revive--; logRevive(); P.hp = Math.ceil(P.maxHp / 2); P.armor = P.maxArmor; comic('备用核心启动!', '#2f8a2f'); banner('REVIVED!', 1.6); sfx.setOn(); S.shake = 1; for (const m of enemies) if (!m.dead && !m.t.heavy && m.pos.distanceTo(P.pos) < 7) { const d = new THREE.Vector3(m.pos.x - P.pos.x, 0, m.pos.z - P.pos.z).normalize(); m.kb = (m.kb || new THREE.Vector3()).addScaledVector(d, 16); } }
+  if (P.hp <= 0 && !S.over) { S.over = true; runEnd(S, 'dead', 0); document.exitPointerLock && document.exitPointerLock(); }
   updateVM(dt, { moving: sp > 1 && P.onGround, air: !P.onGround, lookDX: P.lookDX / Math.max(dt, 0.008) * 0.016, lookDY: P.lookDY / Math.max(dt, 0.008) * 0.016, reload: reloadProgress() });
   P.lookDX = P.lookDY = 0;
   updateHud(dt, S, ev);

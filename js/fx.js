@@ -1,6 +1,8 @@
 import * as THREE from 'three';
 import { toon } from './art.js';
 import { NO_INK } from './post.js';
+import { groundAt } from './world.js';
+export const fxHooks = {};
 
 let scene, camera;
 const parts = [], decals = [], puffs = [], debris = [], stars = [];
@@ -53,18 +55,21 @@ export function impact(p, dir) {
   if (Math.random() < 0.6) smoke(p.clone().addScaledVector(dir, -0.15), 1, 0.18, 0xe6d3a8, 0.6);
 }
 // 敌人被打爆：零件四散
-export function scatter(group, origin, push) {
+// 打散成零件：power 越大飞得越猛（爆头 / 爆炸击杀）；大块零件在地上多躺一会
+export function scatter(group, origin, push, power = 1) {
   group.updateMatrixWorld(true);
   const list = [];
   group.traverse(o => { if (o.isMesh && o.userData.part) list.push(o); });
   for (const o of list) {
     const m = o.clone(); m.material = o.userData.mat || o.material;
     o.matrixWorld.decompose(m.position, m.quaternion, m.scale); scene.add(m);
-    const v = m.position.clone().sub(origin); v.y = Math.abs(v.y) + 0.4; v.normalize().multiplyScalar(4 + Math.random() * 5); v.y += 3 + Math.random() * 3;
-    if (push) v.addScaledVector(push, 0.6 + Math.random() * 0.8);
-    debris.push({ m, v, w: new THREE.Vector3((Math.random() - .5) * 14, (Math.random() - .5) * 14, (Math.random() - .5) * 14), t: 0, life: 2.2 + Math.random(), s0: m.scale.clone() });
+    const v = m.position.clone().sub(origin); v.y = Math.abs(v.y) + 0.4; v.normalize().multiplyScalar((4 + Math.random() * 5) * power); v.y += (3 + Math.random() * 3) * Math.sqrt(power);
+    if (push) v.addScaledVector(push, (0.6 + Math.random() * 0.8) * power);
+    if (!o.geometry.boundingSphere) o.geometry.computeBoundingSphere();
+    const r = o.geometry.boundingSphere.radius * Math.max(m.scale.x, m.scale.y, m.scale.z), big = r > 0.16;
+    debris.push({ m, v, w: new THREE.Vector3((Math.random() - .5) * 14, (Math.random() - .5) * 14, (Math.random() - .5) * 14).multiplyScalar(power), t: 0, life: big ? 4.5 + Math.random() * 2 : 1.6 + Math.random(), s0: m.scale.clone(), hits: 0, r: Math.min(0.25, r * 0.5) });
   }
-  while (debris.length > 90) { const d = debris.shift(); scene.remove(d.m); }
+  while (debris.length > 150) { const d = debris.shift(); scene.remove(d.m); }
 }
 
 // 击杀涂鸦：皇冠/星星/漩涡/叉/笑脸，喷在地上
@@ -126,10 +131,17 @@ export function updateFx(dt) {
   }
   for (let i = debris.length - 1; i >= 0; i--) {
     const d = debris[i]; d.t += dt;
-    if (d.m.position.y > 0.12 || d.v.y > 0) {
+    if (!d.rest) {
       d.v.y -= 20 * dt; d.m.position.addScaledVector(d.v, dt);
       d.m.rotation.x += d.w.x * dt; d.m.rotation.y += d.w.y * dt; d.m.rotation.z += d.w.z * dt;
-      if (d.m.position.y < 0.12) { d.m.position.y = 0.12; d.v.y *= -0.35; d.v.x *= 0.5; d.v.z *= 0.5; d.w.multiplyScalar(0.5); if (Math.abs(d.v.y) < 1) d.v.y = 0; }
+      const p = d.m.position, fl = groundAt(p.x, p.z, 0.05, p.y) + 0.06 + d.r;
+      if (p.y < fl && d.v.y < 0) {
+        const sp = -d.v.y; p.y = fl;
+        // 第一下落地：溅火星 + 叮当声；之后越弹越低，弹不动就躺平
+        if (d.hits++ === 0 && sp > 5) { burst(p.clone(), 0xffd21f, 3, 3, 0.05); fxHooks.clank && fxHooks.clank(sp); }
+        d.v.y = sp * (d.hits < 3 ? 0.42 : 0.2); d.v.x *= 0.55; d.v.z *= 0.55; d.w.multiplyScalar(0.45);
+        if (d.v.y < 1.2) { d.v.set(0, 0, 0); d.rest = true; }
+      }
     }
     if (d.t > d.life) { const k = 1 - (d.t - d.life) / 0.4; if (k <= 0) { scene.remove(d.m); debris.splice(i, 1); } else d.m.scale.copy(d.s0).multiplyScalar(k); }
   }

@@ -37,6 +37,9 @@ function pistol(mirror = 1, color = GUNMETAL, accent = WOOD) {
   add(g, box(0.012, 0.035, 0.012, 0x111111, 0, 'plain'), 0, -0.04, -0.12, 0.3);
   add(g, box(0.066, 0.17, 0.085, accent, 0, 'wood'), 0, -0.1, -0.03, 0.28);
   add(g, box(0.07, 0.02, 0.09, 0x222222, 0, 'plain'), 0, -0.185, 0.0, 0.28);
+  { const mag = new THREE.Group(); mag.position.set(0, -0.1, -0.03); mag.rotation.x = 0.28; g.add(mag); g.userData.mag = mag; mag.userData.hide = true; mag.visible = false;
+    add(mag, box(0.05, 0.16, 0.062, 0x2a2e33, 0, 'metal'), 0, -0.01, 0); add(mag, box(0.064, 0.022, 0.078, 0x111111, 0, 'plain'), 0, -0.095, 0);
+    add(mag, box(0.03, 0.016, 0.04, 0xd8a54a, 0, 'plain'), 0, 0.075, -0.005); }
   add(g, box(0.03, 0.03, 0.03, 0x222222, 0, 'plain'), 0, 0.06, 0.03, 0.4);
   hand(g, 0, -0.1, -0.015, 0.28, 0, 0, mirror);
   const mz = new THREE.Object3D(); mz.position.set(0, 0.045, -0.37); g.add(mz); g.userData.muzzle = mz;
@@ -52,8 +55,9 @@ function smg() {
   add(g, cyl(0.016, 0.016, 0.08, 0x111111, 0, 8, 'plain'), 0, 0.01, -0.66, Math.PI / 2);
   add(g, box(0.012, 0.05, 0.012, 0x111111, 0, 'plain'), 0, 0.075, -0.58);
   add(g, box(0.05, 0.03, 0.05, 0x111111, 0, 'plain'), 0, 0.09, -0.02);
-  add(g, box(0.05, 0.16, 0.07, 0x2a2e33, 0, 'metal'), 0, -0.13, -0.27, -0.2);
-  add(g, box(0.05, 0.12, 0.07, 0x2a2e33, 0, 'metal'), 0, -0.25, -0.31, -0.45);
+  { const mag = new THREE.Group(); g.add(mag); g.userData.mag = mag; mag.userData.dir = [0, -1, -0.35];
+    add(mag, box(0.05, 0.16, 0.07, 0x2a2e33, 0, 'metal'), 0, -0.13, -0.27, -0.2);
+    add(mag, box(0.05, 0.12, 0.07, 0x2a2e33, 0, 'metal'), 0, -0.25, -0.31, -0.45); }
   add(g, box(0.06, 0.15, 0.075, WOOD, 0, 'wood'), 0, -0.12, -0.04, 0.3);
   add(g, box(0.075, 0.1, 0.26, WOOD, 0, 'wood'), 0, -0.02, 0.14, -0.08);
   add(g, box(0.08, 0.14, 0.04, 0x2a2a2a, 0, 'plain'), 0, -0.04, 0.27, -0.08);
@@ -80,6 +84,8 @@ function shotgun() {
   add(g, box(0.085, 0.15, 0.04, 0x2a2a2a, 0, 'plain'), 0, -0.08, 0.36, -0.12);
   add(g, box(0.06, 0.03, 0.03, PAL.yellow, 0, 'plain'), 0, -0.07, 0.02);
   hand(g, 0, -0.12, 0.03, 0.35, 0, 0, 1);
+  { const sh = new THREE.Group(); sh.position.set(0, -0.07, -0.16); g.add(sh); g.userData.shell = sh; sh.visible = false;
+    add(sh, cyl(0.022, 0.022, 0.09, 0xd8432a, 0, 10, 'plain'), 0, 0, 0, Math.PI / 2); add(sh, cyl(0.024, 0.024, 0.025, 0xd8a54a, 0, 10, 'metal'), 0, 0, 0.055, Math.PI / 2); }
   const mz = new THREE.Object3D(); mz.position.set(0, 0.03, -0.88); g.add(mz); g.userData.muzzle = mz;
   return g;
 }
@@ -136,7 +142,7 @@ function arcgun() {
   for (let i = 0; i < 5; i++) add(g, cyl(0.044, 0.044, 0.03, COPPER, 0, 12, 'metal'), 0, 0.01, -0.3 - i * 0.065, Math.PI / 2);
   for (const sx of [-1, 1]) add(g, box(0.016, 0.016, 0.14, 0xc0c8cc, 0, 'metal'), sx * 0.04, 0.01, -0.7, 0, sx * 0.15);
   const cell = add(g, cyl(0.045, 0.045, 0.16, 0x000000, 0, 10, 'plain'), 0, 0.1, 0.04, Math.PI / 2);
-  cell.material = glowMat;
+  cell.material = glowMat; g.userData.cell = cell;
   add(g, cyl(0.052, 0.052, 0.02, 0x2a2e33, 0, 10, 'metal'), 0, 0.1, -0.05, Math.PI / 2);
   add(g, cyl(0.052, 0.052, 0.02, 0x2a2e33, 0, 10, 'metal'), 0, 0.1, 0.13, Math.PI / 2);
   add(g, box(0.065, 0.16, 0.08, 0x2a2a2a, 0, 'plain'), 0, -0.12, 0.0, 0.3);
@@ -196,6 +202,20 @@ export function fireVM(strength = 1) {
 // 世界坐标下的枪口位置（给弹道线起点用）——近似：屏幕右下
 export function muzzleSide() { return guns.length > 1 ? (fireSide ? -1 : 1) : 1; }
 
+const sm = x => x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x);
+const seg = (x, a, b) => sm((x - a) / (b - a));
+// 换弹分镜（rl = 0..1 进度）：0~0.18 侧过枪身 → 0.18~0.42 旧弹匣掉出去 → 0.48~0.76 新弹匣塞进去
+// → 0.74~0.86 塞到位一顿 → 0.84~1 拉栓 / 拉泵，枪身回正
+function reloadPose(rl) {
+  if (rl < 0) return { on: false, tilt: 0, out: 0, inn: 0, jolt: 0, snap: 0, rl };
+  return {
+    on: true, rl, tilt: seg(rl, 0, 0.18) * (1 - seg(rl, 0.84, 1)), out: rl < 0.18 ? 0 : (rl - 0.18) / 0.24, inn: seg(rl, 0.48, 0.76),
+    jolt: rl > 0.74 && rl < 0.86 ? Math.sin((rl - 0.74) / 0.12 * Math.PI) : 0, snap: rl > 0.84 ? Math.sin((rl - 0.84) / 0.16 * Math.PI) : 0,
+  };
+}
+const home = o => o.userData.home || (o.userData.home = o.position.clone());
+// 弹匣 / 卷盘 / 电池：离开原位的距离（0 = 在枪上），gone = 已经掉没了、新的还没上来
+function outK(R) { if (!R.on || R.out <= 0) return { k: 0, gone: false, drop: false }; if (R.out > 0 && R.out <= 1) return { k: R.out * R.out, gone: false, drop: true }; if (R.inn <= 0 && R.out > 1) return { k: 1, gone: true, drop: false }; return { k: 1 - R.inn, gone: false, drop: false }; }
 export function updateVM(dt, s) {
   if (!root) return;
   st.bob += dt * (s.moving ? 10 : 1.8);
@@ -203,18 +223,46 @@ export function updateVM(dt, s) {
   st.swayX += (s.lookDX * 0.012 - st.swayX) * Math.min(1, dt * 10); st.swayY += (s.lookDY * 0.012 - st.swayY) * Math.min(1, dt * 10);
   st.pump = Math.max(0, st.pump - dt * 2.4);
   const amp = s.moving ? 1 : 0.25;
-  const rl = s.reload; // 0..1 进度，-1 表示不在换弹
-  const rlk = rl >= 0 ? Math.sin(rl * Math.PI) : 0;
-  root.position.set(Math.sin(st.bob) * 0.014 * amp - st.swayX, -Math.abs(Math.cos(st.bob)) * 0.012 * amp - st.raise * 0.35 - rlk * 0.12 + st.swayY + (s.air ? 0.02 : 0), 0);
-  root.rotation.set(rlk * 0.5 + st.raise * 0.6, 0, rlk * 0.35 + st.swayX * 2);
+  const R = reloadPose(s.reload), side = kind === 'dual' ? 0 : 1, rk = kind === 'rocket' ? 0.5 : 1, O = outK(R);
+  root.position.set(Math.sin(st.bob) * 0.014 * amp - st.swayX - R.tilt * 0.04 * side, -Math.abs(Math.cos(st.bob)) * 0.012 * amp - st.raise * 0.35 + R.tilt * 0.07 + R.jolt * 0.02 + st.swayY + (s.air ? 0.02 : 0), 0);
+  root.rotation.set(st.raise * 0.6 - R.jolt * 0.05, 0, st.swayX * 2);
   guns.forEach((g, i) => {
     const r = st.recoil[i]; st.recoil[i] *= Math.exp(-14 * dt);
     g.position.copy(g.userData.base); g.position.z += r * 0.07; g.position.y += r * 0.015;
-    g.rotation.x = g.userData.rx + r * 0.32;
-    if (g.userData.slide) g.userData.slide.position.z = Math.min(r, 1) * 0.05;
-    if (g.userData.pump) { const p = st.pump > 0.5 ? (1 - st.pump) * 2 : st.pump * 2; g.userData.pump.position.z = -0.5 + p * 0.12; }
-    if (g.userData.nose) g.userData.nose.visible = vmState.loaded && st.recoil[i] < 0.6;
-    if (g.userData.drum) g.userData.drum.rotation.x += r * dt * 30;
+    // 换弹时枪绕自己的握把翻过来：枪口往上、往里收，露出弹匣口；塞到位那一下往上一顿
+    const u = g.userData, mi = i ? -1 : 1; if (u.ry0 === undefined) { u.ry0 = g.rotation.y; u.rz0 = g.rotation.z; }
+    g.rotation.x = u.rx + r * 0.32 + R.tilt * 0.16 * rk + R.jolt * 0.16 - R.snap * 0.06;
+    g.rotation.y = u.ry0 + R.tilt * 0.1 * mi * side;
+    g.rotation.z = u.rz0 - R.tilt * 0.7 * mi * side * rk - (side ? 0 : R.tilt * 0.25 * mi);
+    g.position.x -= R.tilt * 0.03 * mi;
+    if (g.userData.slide) g.userData.slide.position.z = Math.max(Math.min(r, 1), R.snap) * 0.05;
+    if (g.userData.pump) { const p = st.pump > 0.5 ? (1 - st.pump) * 2 : st.pump * 2; g.userData.pump.position.z = -0.5 + Math.max(p, R.snap) * 0.12; }
+    if (g.userData.nose) {
+      // 火箭：新弹头从管口塞进去
+      const n = g.userData.nose, h = home(n), ins = R.on && R.inn > 0;
+      n.visible = (vmState.loaded && st.recoil[i] < 0.6) || ins; n.position.z = h.z - (ins ? (1 - R.inn) * 0.4 : 0);
+    }
+    if (g.userData.drum) {
+      // 钉枪：卷盘往外拔，换一盘再插回去
+      const d = g.userData.drum, h = home(d); d.position.x = h.x - O.k * 0.16; d.position.y = h.y - O.k * 0.05;
+      d.rotation.x += r * dt * 30 + (R.on && !O.gone ? dt * 6 : 0); d.visible = !O.gone;
+    }
+    if (g.userData.mag) {
+      // 弹匣：顺着握把掉出去（边掉边翻），新的从下面推上来
+      const m = g.userData.mag, h = home(m), d = m.userData.dir || [0, -0.96, -0.28], k = O.drop ? O.k * 0.55 : O.k * 0.3;
+      m.position.set(h.x + d[0] * k, h.y + d[1] * k, h.z + d[2] * k); m.rotation.z = O.drop ? O.k * 0.9 : 0;
+      m.visible = R.on ? !O.gone : !m.userData.hide;
+    }
+    if (g.userData.cell) {
+      // 电弧枪：电池弹起来换一节
+      const c = g.userData.cell, h = home(c); c.position.y = h.y + Math.min(1, O.k) * 0.13; c.visible = !O.gone;
+    }
+    if (g.userData.shell) {
+      // 霰弹枪：从下面一发一发往里塞
+      const sh = g.userData.shell, h = home(sh), f = R.on ? (R.rl - 0.2) / 0.6 * 3 : -1, fr = f - Math.floor(f);
+      sh.visible = f >= 0 && f < 3 && fr < 0.8; sh.position.y = h.y - 0.13 * (1 - sm(fr / 0.8));
+      if (sh.visible && fr > 0.7 && !sh.userData.in) { sh.userData.in = 1; root.position.y += 0.012; } else if (fr < 0.7) sh.userData.in = 0;
+    }
     if (g.userData.spark) {
       const c = vmState.charge; glowMat.color.setRGB(0.16 + c * 0.6, 0.42 + c * 0.55, 0.5 + c * 0.5);
       g.userData.spark.visible = c > 0.05; g.userData.spark.scale.setScalar(0.4 + c * 1.4 + Math.random() * 0.3 * c);

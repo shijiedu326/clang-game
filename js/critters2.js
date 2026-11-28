@@ -340,7 +340,7 @@ function mineBoom(m, dmg) {
   const c = m.g.position.clone().setY(m.g.position.y + 0.5);
   flashStar(c, 2.4); smoke(c, 6, 1.6, 0xd8d0c0, 1.6); burst(c, 0xff8a1f, 14, 9, 0.1);
   sfx('boom'); c2Hooks.shake && c2Hooks.shake(0.6);
-  if (dmg && Math.hypot(P.pos.x - c.x, P.pos.z - c.z) < 2.6 && Math.abs(P.pos.y - m.g.position.y) < 2) hurtPlayer(dmg, c);
+  if (dmg && Math.hypot(P.pos.x - c.x, P.pos.z - c.z) < 2.6 && Math.abs(P.pos.y - m.g.position.y) < 2) hurtPlayer(dmg, c, false, m.owner || '地雷');
 }
 export function updateMines(dt) {
   for (let i = mines.length - 1; i >= 0; i--) {

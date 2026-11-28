@@ -55,7 +55,7 @@ export function onEliteKill(e) {
   if (e.minionOf) e.minionOf.minions = Math.max(0, e.minionOf.minions - 1);
   if (e.elite === 'volatile') {
     const p = new THREE.Vector3(e.pos.x, e.pos.y, e.pos.z);
-    pend.push({ p, t: 0.8, beep: 0, mark: warnCircle(p.x, p.z, 3.6, 0.8) });
+    pend.push({ p, t: 0.8, beep: 0, mark: warnCircle(p.x, p.z, 3.6, 0.8), by: e.t.name + '的自爆' });
   }
 }
 export function clearElites() { for (const [, v] of vis) drop(v); vis.clear(); pend.length = 0; firstSeen.clear(); }
@@ -93,7 +93,7 @@ export function updateElites(dt, S) {
       const c = o.p.clone().setY(o.p.y + 1);
       flashStar(c, 3.6); smoke(c, 8, 2.4, 0xffb060, 2); burst(c, 0xffa01f, 20, 11, 0.12); say('boom');
       eliteHooks.on.shake && eliteHooks.on.shake(0.8);
-      if (Math.hypot(P.pos.x - o.p.x, P.pos.z - o.p.z) < 3.6 + P.r && Math.abs(P.pos.y - o.p.y) < 3) hurtPlayer(24, o.p);
+      if (Math.hypot(P.pos.x - o.p.x, P.pos.z - o.p.z) < 3.6 + P.r && Math.abs(P.pos.y - o.p.y) < 3) hurtPlayer(24, o.p, false, o.by);
       blast(c, 3.6, 40, null, 'boom');
     }
   }

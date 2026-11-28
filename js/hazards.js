@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { P, eyePos, hurtPlayer } from './player.js';
+import { P, eyePos, hurtPlayer, actor } from './player.js';
 import { rayWorld, groundAt, findSpot } from './world.js';
 import { smoke, burst, flashStar, popText } from './fx.js';
 import { cmat, K } from './robots.js';
@@ -54,20 +54,20 @@ export function fire(kind, from, target, o = {}) {
   } else if (kind === 'orb') { v = target.clone().sub(from).normalize().multiplyScalar(o.speed || 16); m = orbMesh(o.color || 0xff3b2f); r = 0.25; }
   else { v = target.clone().sub(from).normalize().multiplyScalar(o.speed || 9); m = missileMesh(); life = 7; }
   m.position.copy(from); scene.add(m);
-  shots.push({ kind, m, v, grav, r, dmg, life, radius: o.radius || 3, spin: Math.random() * 6 });
+  shots.push({ kind, m, v, grav, r, dmg, life, radius: o.radius || 3, spin: Math.random() * 6, by: actor.e });
 }
-function explode(p, radius, dmg, color = 0xff8a1f) {
+function explode(p, radius, dmg, color = 0xff8a1f, by = null) {
   flashStar(p.clone().setY(Math.max(p.y, 0.6)), radius * 0.9); smoke(p.clone().setY(Math.max(p.y, 0.3)), 6, radius * 0.7, 0xd8d0c0, 2);
   burst(p, color, 12, 9, 0.12);
   const d = Math.hypot(P.pos.x - p.x, P.pos.z - p.z), dy = Math.abs(P.pos.y + 0.8 - p.y);
-  if (d < radius && dy < radius + 1) hurtPlayer(dmg * (1 - d / radius * 0.5), p, true);
+  if (d < radius && dy < radius + 1) hurtPlayer(dmg * (1 - d / radius * 0.5), p, true, by);
   hz.on.boom && hz.on.boom(radius);
 }
 // ---------- 地面冲击波（跳起来躲） ----------
 const ringG = new THREE.TorusGeometry(1, 0.12, 6, 48);
 export function shockwave(x, z, o = {}) {
   const m = new THREE.Mesh(ringG, glowM(o.color || 0xffb000)); m.rotation.x = Math.PI / 2; m.position.set(x, 0.15, z); m.layers.set(NO_INK); scene.add(m);
-  rings.push({ m, x, z, r: 0.5, speed: o.speed || 13, max: o.max || 22, dmg: o.dmg || 20, hit: false });
+  rings.push({ m, x, z, r: 0.5, speed: o.speed || 13, max: o.max || 22, dmg: o.dmg || 20, hit: false, by: actor.e });
   smoke(new THREE.Vector3(x, 0.3, z), 8, 2.5, 0xe6d3a8, 1);
 }
 // ---------- 炮击落点 ----------
@@ -127,10 +127,10 @@ export function updateHazards(dt, time, enemiesRef) {
       const p = s.m.position;
       if (s.kind === 'jar') {
         smoke(p.clone(), 7, 1.6, 0xe0c890, 0.8); burst(p, 0xd9b77a, 10, 6, 0.1);
-        if (p.distanceTo(eye) < 2.6) { hurtPlayer(s.dmg, p); P.slowT = 2.5; hz.on.blind && hz.on.blind(); }
-      } else if (s.kind === 'shell') explode(p, s.radius, s.dmg);
-      else if (s.kind === 'missile') explode(p, 2.2, s.dmg, 0xffb000);
-      else { burst(p, 0xff3b2f, 6, 4, 0.08); if (hitP) hurtPlayer(s.dmg, p); }
+        if (p.distanceTo(eye) < 2.6) { hurtPlayer(s.dmg, p, false, s.by); P.slowT = 2.5; hz.on.blind && hz.on.blind(); }
+      } else if (s.kind === 'shell') explode(p, s.radius, s.dmg, undefined, s.by);
+      else if (s.kind === 'missile') explode(p, 2.2, s.dmg, 0xffb000, s.by);
+      else { burst(p, 0xff3b2f, 6, 4, 0.08); if (hitP) hurtPlayer(s.dmg, p, false, s.by); }
       scene.remove(s.m); shots.splice(i, 1);
     }
   }
@@ -138,7 +138,7 @@ export function updateHazards(dt, time, enemiesRef) {
     const r = rings[i]; r.r += r.speed * dt; r.m.scale.setScalar(r.r);
     r.m.material.color.setHex(Math.floor(time * 20) % 2 ? 0xffb000 : 0xff3b2f);
     const d = Math.hypot(P.pos.x - r.x, P.pos.z - r.z);
-    if (!r.hit && Math.abs(d - r.r) < 0.7 && P.pos.y < 0.6) { r.hit = true; hurtPlayer(r.dmg, new THREE.Vector3(r.x, 0, r.z), true); P.vel.y = 6; }
+    if (!r.hit && Math.abs(d - r.r) < 0.7 && P.pos.y < 0.6) { r.hit = true; hurtPlayer(r.dmg, new THREE.Vector3(r.x, 0, r.z), true, r.by); P.vel.y = 6; }
     if (r.r > r.max) { scene.remove(r.m); rings.splice(i, 1); }
   }
   for (let i = marks.length - 1; i >= 0; i--) {
@@ -159,7 +159,7 @@ export function updateHazards(dt, time, enemiesRef) {
     if (live) {
       // 玩家到光束的水平距离
       const rx = P.pos.x - from.x, rz = P.pos.z - from.z, along = rx * dir.x + rz * dir.z, perp = Math.abs(rx * dir.z - rz * dir.x);
-      if (along > 0 && along < wl && perp < 0.6 && P.pos.y < b.y + 0.15) hurtPlayer(b.dmg, from);
+      if (along > 0 && along < wl && perp < 0.6 && P.pos.y < b.y + 0.15) hurtPlayer(b.dmg, from, false, b.owner);
       if (Math.random() < 0.3) burst(from.clone().addScaledVector(dir, wl), 0xffb000, 2, 3, 0.06);
     }
   }

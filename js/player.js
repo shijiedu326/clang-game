@@ -8,11 +8,13 @@ export const P = {
   speed: 9, jump: 8.5, dmgMul: 1, hurtT: 0, hook: null, kick: 0, dashT: 0, dashDir: null,
 };
 // 玩家受伤（敌人、弹体、地面危险都走这里）
+// by：谁打的（敌人对象或文字）；没给就用当前正在行动的敌人（actor.e，敌人更新循环里设置）
 export const playerHooks = { onHurt: null };
-export function hurtPlayer(n, from, force = false) {
+export const actor = { e: null };
+export function hurtPlayer(n, from, force = false, by = null) {
   if (P.hurtT > 0 && n < 20 && !force) return;
-  if (P.armor > 0) { const a = Math.min(P.armor, n * 0.7); P.armor -= a; n -= a; }
-  P.hp -= n; P.hurtT = 0.35; playerHooks.onHurt && playerHooks.onHurt(n, from);
+  let a = 0; if (P.armor > 0) { a = Math.min(P.armor, n * 0.7); P.armor -= a; n -= a; }
+  P.hp -= n; P.hurtT = 0.35; playerHooks.onHurt && playerHooks.onHurt(n, from, by || actor.e, a);
 }
 export const keys = {};
 export const mouse = { down: false };
